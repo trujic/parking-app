@@ -1,78 +1,92 @@
 <template>
-  <div class="app">
-    <h2>AR Parking MVP – Camera + GPS Test</h2>
+  <div class="ar-container">
+    <!-- Camera feed -->
+    <video ref="video" autoplay playsinline class="camera"></video>
 
-    <div class="video-wrapper">
-      <video ref="video" autoplay playsinline></video>
-    </div>
-
-    <div class="info">
-      <p><strong>Lat:</strong> {{ lat }}</p>
-      <p><strong>Lng:</strong> {{ lng }}</p>
+    <!-- Floating AR sign -->
+    <div ref="sign" class="ar-sign">
+      Zone: {{ zone.name }}<br />
+      Max: {{ zone.maxDuration }} min<br />
+      Tariff: {{ zone.tariff }} RSD
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted } from "vue";
+import { ref, onMounted, reactive } from "vue";
 
 const video = ref(null);
-const lat = ref(null);
-const lng = ref(null);
+const sign = ref(null);
 
-// Request camera
-async function initCamera() {
+// Example zone info, replace with dynamic data later
+const zone = reactive({
+  name: "Green",
+  maxDuration: 120,
+  tariff: 60,
+});
+
+onMounted(async () => {
+  // --- Camera setup ---
   try {
     const stream = await navigator.mediaDevices.getUserMedia({
       video: { facingMode: "environment" },
     });
     video.value.srcObject = stream;
-  } catch (e) {
-    console.error("Camera error:", e);
+  } catch (err) {
+    console.error("Camera error:", err);
   }
-}
 
-// Request GPS
-function initGPS() {
-  if (!navigator.geolocation) return;
+  // --- Device orientation for AR feel ---
+  window.addEventListener("deviceorientation", (event) => {
+    const alpha = event.alpha || 0; // compass rotation
+    // Rotate sign slightly for realism
+    sign.value.style.transform = `translateX(-50%) rotateY(${alpha}deg)`;
+  });
 
-  navigator.geolocation.watchPosition(
-    (pos) => {
-      lat.value = pos.coords.latitude;
-      lng.value = pos.coords.longitude;
-    },
-    (err) => console.error("GPS error:", err),
-    { enableHighAccuracy: true }
-  );
-}
-
-onMounted(() => {
-  initCamera();
-  initGPS();
+  // --- GPS (optional, to load correct zone dynamically) ---
+  if (navigator.geolocation) {
+    navigator.geolocation.watchPosition(
+      (pos) => {
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        // TODO: use lat/lng to fetch correct zone
+        console.log("Current GPS:", lat, lng);
+      },
+      (err) => console.error("GPS error:", err),
+      { enableHighAccuracy: true }
+    );
+  }
 });
 </script>
 
 <style scoped>
-.app {
-  padding: 20px;
-  font-family: sans-serif;
-}
-
-.video-wrapper {
-  width: 100%;
-  max-width: 350px;
-  margin: 20px auto;
-  border-radius: 10px;
+.ar-container {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
   overflow: hidden;
-  background: #000;
 }
 
-video {
+.camera {
+  position: absolute;
   width: 100%;
-  display: block;
+  height: 100%;
+  object-fit: cover;
 }
 
-.info {
-  margin-top: 15px;
+/* Floating AR sign */
+.ar-sign {
+  position: absolute;
+  bottom: 25%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(0, 128, 0, 0.8);
+  color: white;
+  font-weight: bold;
+  padding: 12px 20px;
+  border-radius: 8px;
+  text-align: center;
+  font-size: 1.1rem;
+  pointer-events: none; /* don’t block touch events */
 }
 </style>
